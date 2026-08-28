@@ -1,6 +1,94 @@
 (() => {
   "use strict";
 
+  // ---------- Sound engine (synthesized, no audio files) ----------
+  const Sound = (() => {
+    let ctx = null;
+    let muted = localStorage.getItem("chopsticks_muted") === "1";
+
+    function getCtx() {
+      if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+      if (ctx.state === "suspended") ctx.resume();
+      return ctx;
+    }
+
+    function tone({ freq = 440, freqEnd = null, duration = 0.15, type = "sine", startTime = 0, volume = 0.18 }) {
+      if (muted) return;
+      const c = getCtx();
+      const t0 = c.currentTime + startTime;
+      const osc = c.createOscillator();
+      const gain = c.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, t0);
+      if (freqEnd !== null) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(freqEnd, 1), t0 + duration);
+      }
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.exponentialRampToValueAtTime(volume, t0 + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+      osc.connect(gain).connect(c.destination);
+      osc.start(t0);
+      osc.stop(t0 + duration + 0.02);
+    }
+
+    function noiseBurst({ duration = 0.12, startTime = 0, volume = 0.15, filterFreq = 1200 }) {
+      if (muted) return;
+      const c = getCtx();
+      const t0 = c.currentTime + startTime;
+      const bufferSize = Math.max(1, Math.floor(c.sampleRate * duration));
+      const buffer = c.createBuffer(1, bufferSize, c.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+      }
+      const noise = c.createBufferSource();
+      noise.buffer = buffer;
+      const filter = c.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.value = filterFreq;
+      const gain = c.createGain();
+      gain.gain.setValueAtTime(volume, t0);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+      noise.connect(filter).connect(gain).connect(c.destination);
+      noise.start(t0);
+    }
+
+    return {
+      select() { tone({ freq: 520, duration: 0.08, type: "triangle", volume: 0.14 }); },
+      click() { tone({ freq: 380, duration: 0.05, type: "square", volume: 0.07 }); },
+      attack() {
+        tone({ freq: 220, duration: 0.09, type: "square", volume: 0.16 });
+        noiseBurst({ duration: 0.08, startTime: 0.02, volume: 0.1, filterFreq: 1200 });
+      },
+      kill() {
+        tone({ freq: 320, freqEnd: 55, duration: 0.42, type: "sawtooth", volume: 0.18 });
+      },
+      split() {
+        tone({ freq: 440, freqEnd: 660, duration: 0.12, type: "sine", volume: 0.13 });
+        tone({ freq: 660, freqEnd: 880, duration: 0.12, startTime: 0.08, type: "sine", volume: 0.13 });
+      },
+      error() {
+        tone({ freq: 180, duration: 0.18, type: "square", volume: 0.11 });
+      },
+      win() {
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) =>
+          tone({ freq: f, duration: 0.22, startTime: i * 0.12, type: "triangle", volume: 0.16 })
+        );
+      },
+      lose() {
+        [400, 340, 260, 180].forEach((f, i) =>
+          tone({ freq: f, duration: 0.25, startTime: i * 0.13, type: "sawtooth", volume: 0.13 })
+        );
+      },
+      toggleMute() {
+        muted = !muted;
+        localStorage.setItem("chopsticks_muted", muted ? "1" : "0");
+        return muted;
+      },
+      isMuted() { return muted; },
+    };
+  })();
+
   // ---------- State ----------
   const rules = {
     rollover: true,
@@ -86,11 +174,13 @@
     const attackVal = state.hands[attackerPlayer][attackerHand];
     const newVal = combine(state.hands[target][targetHand], attackVal);
     state.hands[target][targetHand] = newVal;
+    if (newVal === 0) Sound.kill(); else Sound.attack();
     afterMove();
   }
 
   function applySplit(player, newHands) {
     state.hands[player] = newHands;
+    Sound.split();
     afterMove();
   }
 
@@ -108,6 +198,12 @@
     } else {
       state.current = otherPlayer(state.current);
     }
+
+    if (state.gameOver) {
+      if (vsCPU && state.winner === 1) Sound.lose();
+      else Sound.win();
+    }
+
     render();
 
     if (!state.gameOver && vsCPU && state.current === 1) {
@@ -294,6 +390,7 @@
   function onHandClick(player, idx, flags) {
     if (state.gameOver || state.cpuThinking || state.splitting) return;
     if (flags.selectable) {
+      Sound.select();
       state.selected = idx;
       render();
     } else if (flags.targetable) {
@@ -368,9 +465,11 @@
     const total = state.hands[state.current][0] + state.hands[state.current][1];
     const options = splitOptions(state.hands[state.current]);
     if (options.length === 0) {
+      Sound.error();
       messageEl.textContent = "No valid split available right now.";
       return;
     }
+    Sound.click();
     state.selected = null;
     state.splitting = true;
     // start draft from current arrangement, will be nudged by steppers
@@ -395,6 +494,7 @@
       if (na < 0 || na > 4) return;
       state.splitDraft = [na, nb];
     }
+    Sound.click();
     render();
   }
 
@@ -405,6 +505,7 @@
     const same = (draft[0] === current[0] && draft[1] === current[1]) ||
                  (draft[0] === current[1] && draft[1] === current[0]);
     if (same) {
+      Sound.error();
       messageEl.textContent = "That's the same arrangement — choose a different split.";
       return;
     }
@@ -412,6 +513,7 @@
       const wouldRevive =
         (current[0] === 0 && draft[0] !== 0) || (current[1] === 0 && draft[1] !== 0);
       if (wouldRevive) {
+        Sound.error();
         messageEl.textContent = "Reviving a dead hand is disabled in settings.";
         return;
       }
@@ -429,6 +531,7 @@
   // ---------- Wiring ----------
   document.querySelectorAll("#startScreen [data-mode]").forEach((btn) => {
     btn.addEventListener("click", () => {
+      Sound.click();
       vsCPU = btn.dataset.mode === "cpu";
       el("startScreen").classList.add("hidden");
       el("gameScreen").classList.remove("hidden");
@@ -436,9 +539,18 @@
     });
   });
 
-  el("howToPlayLink").addEventListener("click", () => el("settingsOverlay").classList.remove("hidden"));
-  el("settingsBtn").addEventListener("click", () => el("settingsOverlay").classList.remove("hidden"));
-  el("closeSettingsBtn").addEventListener("click", () => el("settingsOverlay").classList.add("hidden"));
+  el("howToPlayLink").addEventListener("click", () => { Sound.click(); el("settingsOverlay").classList.remove("hidden"); });
+  el("settingsBtn").addEventListener("click", () => { Sound.click(); el("settingsOverlay").classList.remove("hidden"); });
+  el("closeSettingsBtn").addEventListener("click", () => { Sound.click(); el("settingsOverlay").classList.add("hidden"); });
+
+  const muteBtn = el("muteBtn");
+  function refreshMuteIcon() { muteBtn.textContent = Sound.isMuted() ? "🔇" : "🔊"; }
+  refreshMuteIcon();
+  muteBtn.addEventListener("click", () => {
+    Sound.toggleMute();
+    refreshMuteIcon();
+    if (!Sound.isMuted()) Sound.click();
+  });
 
   el("rolloverToggle").addEventListener("change", (e) => {
     rules.rollover = e.target.checked;
@@ -456,7 +568,7 @@
   });
 
   splitBtn.addEventListener("click", beginSplit);
-  cancelBtn.addEventListener("click", cancelAction);
+  cancelBtn.addEventListener("click", () => { Sound.click(); cancelAction(); });
   el("confirmSplitBtn").addEventListener("click", confirmSplit);
   el("splitMinusL").addEventListener("click", () => adjustSplit("L", -1));
   el("splitPlusL").addEventListener("click", () => adjustSplit("L", 1));
@@ -464,9 +576,11 @@
   el("splitPlusR").addEventListener("click", () => adjustSplit("R", 1));
 
   el("newGameBtn").addEventListener("click", () => {
+    Sound.click();
     newGame();
   });
   el("playAgainBtn").addEventListener("click", () => {
+    Sound.click();
     el("winOverlay").classList.add("hidden");
     newGame();
   });
