@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+<title>Chopsticks 🥢</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="app">
+
+  <header class="topbar">
+    <h1>🥢 Chopsticks</h1>
+    <button id="settingsBtn" class="icon-btn" title="Settings & Rules" aria-label="Settings">⚙️</button>
+  </header>
+
+  <!-- START SCREEN -->
+  <section id="startScreen" class="screen">
+    <div class="card start-card">
+      <h2>Choose a mode</h2>
+      <p class="muted">Classic hand game. Tap a hand to attack, or split to shuffle your fingers around.</p>
+      <div class="mode-buttons">
+        <button class="btn primary" data-mode="cpu">🤖 vs Computer</button>
+        <button class="btn" data-mode="2p">🧑‍🤝‍🧑 Pass & Play (2 Players)</button>
+      </div>
+      <button id="howToPlayLink" class="link-btn">How do I play?</button>
+    </div>
+  </section>
+
+  <!-- GAME SCREEN -->
+  <section id="gameScreen" class="screen hidden">
+
+    <div class="board">
+
+      <div class="player-row player-top" id="playerTopRow">
+        <div class="player-label" id="playerTopLabel">Player 2</div>
+        <div class="hands" id="handsTop"></div>
+      </div>
+
+      <div class="center-strip">
+        <div id="message" class="message">Player 1's turn</div>
+        <div class="actions">
+          <button id="splitBtn" class="btn small">🔀 Split</button>
+          <button id="cancelBtn" class="btn small ghost hidden">✕ Cancel</button>
+        </div>
+        <div id="splitPanel" class="split-panel hidden">
+          <div class="split-hand">
+            <button id="splitMinusL" class="stepper">−</button>
+            <div class="split-value" id="splitValL">0</div>
+            <button id="splitPlusL" class="stepper">+</button>
+          </div>
+          <div class="split-sep">/</div>
+          <div class="split-hand">
+            <button id="splitMinusR" class="stepper">−</button>
+            <div class="split-value" id="splitValR">0</div>
+            <button id="splitPlusR" class="stepper">+</button>
+          </div>
+          <button id="confirmSplitBtn" class="btn small primary">Confirm</button>
+        </div>
+      </div>
+
+      <div class="player-row player-bottom" id="playerBottomRow">
+        <div class="hands" id="handsBottom"></div>
+        <div class="player-label" id="playerBottomLabel">Player 1</div>
+      </div>
+
+    </div>
+
+    <div class="bottom-actions">
+      <button id="newGameBtn" class="btn small">↺ New Game</button>
+    </div>
+
+  </section>
+
+  <!-- WIN OVERLAY -->
+  <div id="winOverlay" class="overlay hidden">
+    <div class="card win-card">
+      <div class="win-emoji">🏆</div>
+      <h2 id="winText">Player 1 wins!</h2>
+      <button id="playAgainBtn" class="btn primary">Play Again</button>
+    </div>
+  </div>
+
+  <!-- SETTINGS / HOW TO PLAY OVERLAY -->
+  <div id="settingsOverlay" class="overlay hidden">
+    <div class="card settings-card">
+      <div class="settings-header">
+        <h2>Rules & Settings</h2>
+        <button id="closeSettingsBtn" class="icon-btn" aria-label="Close">✕</button>
+      </div>
+
+      <div class="how-to-play">
+        <h3>How to play</h3>
+        <ul>
+          <li>Each player starts with <strong>1 finger</strong> up on each hand.</li>
+          <li>On your turn, tap one of <strong>your live hands</strong>, then tap an <strong>opponent's live hand</strong> to attack it — that hand's finger count increases by your hand's count.</li>
+          <li>If a hand's count reaches exactly <strong>5</strong>, it dies (out of play).</li>
+          <li>Instead of attacking, you may <strong>Split</strong>: redistribute your own total fingers between your two hands (can revive a dead hand!).</li>
+          <li>A player is eliminated when <strong>both hands are dead</strong>. Last player standing wins.</li>
+        </ul>
+      </div>
+
+      <div class="settings-options">
+        <h3>Rule variants</h3>
+        <label class="toggle-row">
+          <span>Rollover rule <span class="muted">(totals over 5 wrap via mod 5, e.g. 3+4 → 2)</span></span>
+          <input type="checkbox" id="rolloverToggle" checked>
+        </label>
+        <label class="toggle-row">
+          <span>Allow splitting <span class="muted">(redistribute fingers on your turn)</span></span>
+          <input type="checkbox" id="splitToggle" checked>
+        </label>
+        <label class="toggle-row">
+          <span>Splits can revive a dead hand</span>
+          <input type="checkbox" id="reviveToggle" checked>
+        </label>
+      </div>
+      <p class="muted small">Changing rules starts a new game.</p>
+    </div>
+  </div>
+
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
